@@ -1,6 +1,8 @@
 name: Publish to npm
 
-# Requires an NPM_TOKEN repository secret (npm automation token) with publish rights.
+# Uses npm Trusted Publishing (OIDC). No NPM_TOKEN secret.
+# Configure the trusted publisher on npmjs.com for this workflow file:
+# Drewlius/opencode-autoconfig-local-provider, publish-npm.yml, allow npm publish.
 on:
   push:
     tags:
@@ -15,15 +17,14 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: oven-sh/setup-bun@v2
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
-          node-version: 20
+          node-version: 24
           registry-url: "https://registry.npmjs.org"
+          package-manager-cache: false
       - run: bun install --frozen-lockfile
       - run: bun test
       - run: bun run typecheck
-      - run: npm publish --access public --provenance
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - run: npm publish --access public
