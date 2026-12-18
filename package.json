@@ -1,6 +1,6 @@
 {
   "name": "opencode-autoconfig-local-provider",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "type": "module",
   "description": "Add a local OpenAI-compatible server to OpenCode from the command palette: type an address, models are discovered over /v1/models and written to opencode.jsonc.",
   "license": "MIT",
@@ -23,18 +23,19 @@
   "exports": {
     ".": "./src/index.ts",
     "./tui": "./src/tui.ts",
+    "./gui-experimental": "./gui/plugin.toml",
     "./rpc": "./src/rpc.ts"
   },
-  "files": ["src"],
+  "files": ["src", "gui"],
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p gui/tsconfig.json",
     "test": "bun test"
   },
   "dependencies": {
     "jsonc-parser": "^3.3.1"
   },
   "devDependencies": {
-    "@opencode/plugin": "2.5.1",
+    "@opencode/plugin": "2.6.4",
     "@types/node": "26.6.12",
     "typescript": "7.0.2"
   }

@@ -2,188 +2,75 @@
 
 # opencode-autoconfig-local-provider
 
-Add a local OpenAI-compatible server to OpenCode from the command palette: type an address, models are discovered over `/v1/models`, and the provider is written to `opencode.jsonc` for you.
+Add a local OpenAI-compatible server to OpenCode from the Desktop app or the terminal TUI. You type an address, and that is your whole job. You never edit `opencode.jsonc`.
+
+Setting up a provider by hand means normalizing the address, calling `/v1/models`, parsing whatever shape your server returns, deriving a provider ID and names, picking up context limits and capabilities, and splicing the result into a JSONC config file without breaking comments or existing settings. That parsing and config writing is the fiddly part, and it is already done here. Your only input is the server address, plus an API key if your server needs one.
 
 Works with any server that exposes an OpenAI-compatible model list at `GET /v1/models`, for example LM Studio, llama.cpp server, Ollama (OpenAI-compatible endpoint), vLLM, or LocalAI.
 
 License: MIT (see [LICENSE](LICENSE)).
 
 ## Requirements
-- Opencode version greater than 2.0
-- A running OpenAI-compatible compatible endpoint.
+
+- Current OpenCode 2.x, Desktop app and/or terminal TUI
+- A running OpenAI-compatible endpoint
 
 ## Install
 
-### auto-magically from the cli
+One command. It registers the plugin in your global config for you:
 
 ```bash
 opencode plugin add opencode-autoconfig-local-provider
 ```
 
-### manually from npm
+## Using it
 
-Add the package to `plugins` in `~/.config/opencode/opencode.jsonc`:
+Both interfaces run the same command: **Local Provider: Add from server address**.
 
-```jsonc
-{
-  "$schema": "https://opencode.ai/config.json",
-  "plugins": [
-    "opencode-autoconfig-local-provider"
-  ]
-}
-```
+### OpenCode Desktop (GUI)
 
-Pin the version if you want.
+1. On the first Desktop launch after installing, Desktop asks you to confirm the plugin's GUI part. It lists one capability, `server-rpc`, which lets the GUI call the plugin's own server part. Approve it.
+2. Open the command palette and run **Local Provider: Add from server address**, or type `/local-provider 127.0.0.1:1234` in a session.
+3. The prompts ask for the address (skipped when given as the slash argument), then an optional API key. Key entry is masked in Desktop.
+4. Manage or reload the GUI part any time in Settings > Extensions > Plugins.
 
-```jsonc
-{
-  "$schema": "https://opencode.ai/config.json",
-  "plugins": [
-    "opencode-autoconfig-local-provider@0.1.0"
-  ]
-}
-```
+### Terminal TUI
 
-### From GitHub
+1. Press `Ctrl+P` and run **Local Provider: Add from server address**, or type `/local-provider 127.0.0.1:1234`.
+2. Same prompts as above: address if not given, then an optional API key.
 
-Clone this repo anywhere you like:
+### From an agent
 
-```sh
-git clone https://github.com/Drewlius/opencode-autoconfig-local-provider.git
-```
+Both interfaces also expose a `local_provider.add` tool, so you can just tell your agent "add my LM Studio at 127.0.0.1:1234" and it will call the tool with the address (and an `apiKey` only if one is needed).
 
-Then point `plugins` at the clone. Replace the path with wherever you cloned it:
+Address forms accepted: bare `127.0.0.1:1234`, `http://127.0.0.1:1234`, `http://127.0.0.1:1234/v1`. Trailing `/v1/models` or `/v1/chat/completions` suffixes are normalized to the `/v1` base.
 
-```jsonc
-{
-  "$schema": "https://opencode.ai/config.json",
-  "plugins": [
-    "/path/to/opencode-local-provider"
-  ]
-}
-```
+## What the plugin handles for you
 
-## Usage
+- Discovery and parsing: fetches `GET /v1/models` and accepts the common response shapes (`{ data: [{ id }] }`, a bare array, or `{ models: [...] }`), including `context_length` and architecture modalities when the server reports them.
+- Provider entry construction: derives the provider ID from the host (`local-1234` for loopback with a port, `local` without one, otherwise the first DNS label), and writes name, base URL, models, context limits, capabilities, and low/medium/high reasoning variants.
+- Safe config writing: your config is parsed as JSONC first, comments and unrelated settings are preserved, a backup copy is written next to the config as `opencode.jsonc.local-provider.bak`, and the update is swapped in atomically. If the config cannot be parsed, the plugin refuses to touch it and tells you why.
+- Refresh: running it again against the same server updates the model list in place and preserves your custom model names, extra limits, custom variants, and tools capability.
 
-1. Restart or reload OpenCode if it was already running.
-2. Open the command palette with `Ctrl+P` and run **Local Provider: Add from server address**. The slash form works too: `/local-provider`.
-3. Type your server address. Bare `127.0.0.1:1234`, `http://127.0.0.1:1234`, and `http://127.0.0.1:1234/v1` all work. Trailing `/v1/models` or `/v1/chat/completions` suffixes are stripped and normalized to the `/v1` base.
-4. Enter an API key if your server needs one, or leave it empty.
+## API keys
 
-The plugin fetches `GET /v1/models`, derives a provider ID from the host (`local-1234` for loopback with a port, `local` for loopback without one, otherwise the first DNS label with `www` and `api` dropped), and writes one provider entry. Running it again against the same server refreshes the model list in place.
+Leave the key empty for keyless local servers, which is the common case, and nothing secret is stored. If you enter a key, it is written as plain text into your config and into the backup copy. Know that before typing one.
 
-Agents can also call it directly through the `local_provider.add` tool with `address`, and if necessary `apiKey` skip if not configured.
+## Notes
 
-Example of what gets written:
-
-```jsonc
-{
-  "providers": {
-    "local-1234": {
-      "name": "Local (127.0.0.1:1234)",
-      "package": "@opencode/ai/providers/openai-compatible",
-      "settings": {
-        "baseURL": "http://127.0.0.1:1234/v1"
-      },
-      "models": {
-        "some-model-ID": {
-          "name": "some-model-ID",
-          "limit": {
-            "context": 1048576
-          },
-          "capabilities": {
-            "input": [
-              "text",
-              "image"
-            ],
-            "output": [
-              "text"
-            ],
-            "tools": true
-          },
-          "variants": [
-            {
-              "id": "low",
-              "settings": {
-                "reasoningEffort": "low"
-              }
-            },
-            {
-              "id": "medium",
-              "settings": {
-                "reasoningEffort": "medium"
-              }
-            },
-            {
-              "id": "high",
-              "settings": {
-                "reasoningEffort": "high"
-              }
-            }
-          ],
-          "type": "chat"
-        }
-      }
-    }
-  }
-}
-```
-
-Details worth knowing:
-
-- Model list parsing accepts `{ data: [{ id }] }`, a bare array, or `{ models: [...] }`. When the server reports them, `context_length` becomes `limit.context` and architecture modalities become model capabilities.
-- Refresh preserves your hand edits: a custom model name, extra limits, custom variants, and an explicit tools capability survive. A legacy `modelID` field on a refreshed model is dropped, since the model key is now the real ID.
-- Existing config is never rewritten blindly. The file is parsed as JSONC first, comments and unrelated keys are preserved, a backup copy is written next to the config as `opencode.jsonc.local-provider.bak`, and the new content is swapped in through a temp file. If the config cannot be parsed, the plugin refuses to touch it and tells you why.
-
-## Options
-
-Plugin options go in the object form of the `plugins` entry (not required for functionality):
-
-```jsonc
-{
-  "$schema": "https://opencode.ai/config.json",
-  "plugins": [
-    {
-      "package": "opencode-autoconfig-local-provider",
-      "options": {
-        "timeoutMs": 10000
-        "configPath": ~/.config/opencode/opencode.jsonc
-      }
-    }
-  ]
-}
-```
-
-| Option | Default | Meaning |
-| --- | --- | --- |
-| `timeoutMs` | `5000` | Timeout for the `GET /v1/models` request, in milliseconds |
-| `configPath` | `~/.config/opencode/opencode.jsonc` (or `~/opencode.json` if that file already exists there) | Config file the provider entry is written to. `$XDG_CONFIG_HOME/opencode` is honored when set |
-
-## Security note: API keys
-
-If you type an API key, it is written as plain text into `opencode.jsonc` under the provider settings, and the pre-write backup copy (`.local-provider.bak`) holds whatever the config contained before, keys included. No restrictive file permissions are set on either file.
-
-Practical guidance:
-
-- For keyless local servers (the common case), leave the key empty and nothing is stored.
-- If your server requires a key, either accept the plain text storage in your own config file, or hand-write the `apiKey` to a file and point your `opencode.jsonc` `"apiKey": /path/to/file/containing/only/apiKey`. alternatively you can set and env variable and point `"apiKey": {env:YOUR_VARIABLE_NAME}` so OpenCode substitutes it at load time.
-- Do not type `{env:...}` into the API key prompt itself. The value is used as-is for the discovery request.
-
-## Platform note
-
-The plugin writes the global user config at `~/.config/opencode/opencode.json(c)`, which is the global config location OpenCode uses on every platform. We do not write to the Managed system config (`/etc/opencode` on Linux, `%ProgramData%\opencode` on Windows, `/Library/Application Support/opencode` on macOS).
-
-Developed and tested on Linux. Other platforms follow the OpenCode global config path above and are untested.
+- Discovery requests time out after 5 seconds by default.
+- Developed and tested on Linux. Other platforms use the same OpenCode global config location and are untested.
 
 ## Development
 
 ```sh
+git clone https://github.com/Drewlius/opencode-autoconfig-local-provider.git
 bun install
 bun test
 bun run typecheck
 ```
 
-Tests live in `test/` and cover address normalization, provider ID derivation, model parsing, and config writing.
+Tests in `test/` cover address normalization, provider ID derivation, model parsing, and config writing.
 
 ## License
 
