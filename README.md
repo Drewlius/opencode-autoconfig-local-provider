@@ -1,3 +1,5 @@
+![NPM Downloads](https://img.shields.io/npm/d18m/opencode-autoconfig-local-provider)
+
 # opencode-autoconfig-local-provider
 
 Add a local OpenAI-compatible server to OpenCode from the command palette: type an address, models are discovered over `/v1/models`, and the provider is written to `opencode.jsonc` for you.
