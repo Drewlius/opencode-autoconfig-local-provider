@@ -9,11 +9,8 @@ Works with any server that exposes an OpenAI-compatible model list at `GET /v1/m
 License: MIT (see [LICENSE](LICENSE)).
 
 ## Requirements
-
-- OpenCode with plugin support (current plugin API, `@opencode/plugin`)
-- A running OpenAI-compatible server reachable from this machine
-
-Bun is only needed if you want to hack on this repo itself (see Development).
+- Opencode version greater than 2.0
+- A running OpenAI-compatible compatible endpoint.
 
 ## Install
 
