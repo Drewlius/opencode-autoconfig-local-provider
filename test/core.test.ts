@@ -3,10 +3,10 @@ import {
   buildProviderEntry,
   deriveProviderID,
   existingProviders,
+  fetchModels,
   normalizeAddress,
   parseModels,
   resolveProviderID,
-  safeAlias,
   upsertProvider,
 } from "../src/core.ts"
 
@@ -55,7 +55,6 @@ describe("parseModels", () => {
   test("OpenAI shape with names and dedupe", () => {
     const models = parseModels({ data: [{ id: "a/b:1", name: "A B" }, { id: "a/b:1" }, { id: "c" }, { nope: 1 }] })
     expect(models.map((m) => m.id)).toEqual(["a/b:1", "c"])
-    expect(models[0].alias).toBe("a-b-1")
     expect(models[0].name).toBe("A B")
     expect(models[1].name).toBe("c")
   })
@@ -82,10 +81,21 @@ describe("parseModels", () => {
     expect(() => parseModels({ data: [] })).toThrow()
     expect(() => parseModels({ hello: 1 })).toThrow()
   })
-  test("alias collisions get suffixes", () => {
-    const used = new Set<string>()
-    expect(safeAlias("a/b", used)).toBe("a-b")
-    expect(safeAlias("a:b", used)).toBe("a-b-2")
+})
+
+describe("fetchModels", () => {
+  test("timeout covers a stalled response body", async () => {
+    const stalled = (async (_url: string | URL | Request, init?: RequestInit) => {
+      const stream = new ReadableStream({
+        start(controller) {
+          init?.signal?.addEventListener("abort", () => controller.error(new Error("aborted")))
+        },
+      })
+      return new Response(stream, { status: 200 })
+    }) as typeof fetch
+    await expect(fetchModels("http://127.0.0.1:1234/v1/models", undefined, 20, stalled)).rejects.toThrow(
+      "timed out after 20 ms",
+    )
   })
 })
 
@@ -93,7 +103,7 @@ describe("upsertProvider", () => {
   const entry = buildProviderEntry({
     name: "Local (127.0.0.1:1234)",
     baseURL: "http://127.0.0.1:1234/v1",
-    models: [{ id: "Org/Model:Q8", alias: "Org-Model-Q8", name: "Org/Model:Q8" }],
+    models: [{ id: "Org/Model:Q8", name: "Org/Model:Q8" }],
   })
 
   test("creates providers in an empty file with schema", () => {
@@ -113,7 +123,6 @@ describe("upsertProvider", () => {
       models: [
         {
           id: "Org/Model-GGUF:Q8",
-          alias: "Org-Model-GGUF-Q8",
           name: "Model-GGUF",
           contextLength: 262144,
           input: ["text", "image"],
@@ -150,7 +159,6 @@ describe("upsertProvider", () => {
       models: [
         {
           id: "Org/Model-GGUF:Q8",
-          alias: "Org-Model-GGUF-Q8",
           name: "Model-GGUF",
           contextLength: 262144,
           input: ["text"],
@@ -166,13 +174,19 @@ describe("upsertProvider", () => {
     expect(model.variants).toEqual([{ id: "high", settings: { reasoningEffort: "high" } }])
   })
 
+  test("refuses when providers is not an object", () => {
+    expect(() => upsertProvider('{ "providers": "nope" }', "local-1234", entry)).toThrow(
+      "providers is not a JSON object",
+    )
+  })
+
   test("preserves comments and unrelated keys, adds apiKey when given", () => {
     const text = '{\n  // my config\n  "$schema": "https://opencode.ai/config.json",\n  "model": "keep/me",\n}\n'
     const withKey = buildProviderEntry({
       name: entry.name,
       baseURL: entry.settings.baseURL,
       apiKey: "secret1",
-      models: entry.models ? Object.entries(entry.models).map(([id, v]) => ({ id, alias: id, name: v.name ?? id })) : [],
+      models: entry.models ? Object.entries(entry.models).map(([id, v]) => ({ id, name: v.name ?? id })) : [],
     })
     const out = upsertProvider(text, "local-1234", withKey)
     expect(out).toContain("// my config")

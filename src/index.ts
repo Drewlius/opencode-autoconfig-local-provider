@@ -41,10 +41,6 @@ export default Plugin.define({
 
       const text = existsSync(configPath) ? readFileSync(configPath, "utf8") : ""
       const providers = existingProviders(text)
-      if (text.trim() && Object.keys(providers).length === 0 && text.includes('"providers"'))
-        throw new Error(
-          `Config file ${configPath} could not be parsed as JSONC with a providers object; refusing to touch it.`,
-        )
       const providerID = resolveProviderID(baseURL, input.providerID, providers)
       const existing = providers[providerID]
       const entry = buildProviderEntry({
@@ -69,7 +65,7 @@ export default Plugin.define({
         baseURL,
         modelsURL,
         configPath,
-        models: models.map((m) => ({ id: m.id, alias: m.alias, name: m.name })),
+        models: models.map((m) => ({ id: m.id, name: m.name })),
       }
     }
 
@@ -83,37 +79,6 @@ export default Plugin.define({
           return context.error("failed", message, { message })
         }
       },
-    })
-
-    await ctx.tool.transform((editor) => {
-      editor.namespace({
-        name: "local_provider",
-        description: "Add or refresh a local OpenAI-compatible provider in opencode.jsonc from its server address.",
-      })
-      editor.add({
-        name: "add",
-        description:
-          "Discover models from a local server's /v1/models endpoint and write the provider into opencode.jsonc. Use this when the user gives a local hosted server address (host:port, http://host:port, or a /v1 URL).",
-        input: {
-          type: "object",
-          properties: {
-            address: { type: "string", description: "Server address, e.g. http://127.0.0.1:1234 or 127.0.0.1:9931" },
-            apiKey: { type: "string", description: "Optional API key if the server requires one" },
-            providerID: { type: "string", description: "Optional provider ID; derived from the host when omitted" },
-          },
-          required: ["address"],
-          additionalProperties: false,
-        },
-        execute: async (input) => {
-          const args = input as { address: string; apiKey?: string; providerID?: string }
-          const result = await addProvider(args)
-          return {
-            content: `Added provider "${result.providerID}" (${result.name}) at ${result.baseURL} with ${result.models.length} model(s) to ${result.configPath}: ${result.models
-              .map((m) => m.alias)
-              .join(", ")}`,
-          }
-        },
-      })
     })
   },
 })

@@ -2,64 +2,79 @@
 
 # opencode-autoconfig-local-provider
 
-Add a local OpenAI-compatible server to OpenCode from the Desktop app or the terminal TUI. You type an address, and that is your whole job. You never edit `opencode.jsonc`.
-
-Setting up a provider by hand means normalizing the address, calling `/v1/models`, parsing whatever shape your server returns, deriving a provider ID and names, picking up context limits and capabilities, and splicing the result into a JSONC config file without breaking comments or existing settings. That parsing and config writing is the fiddly part, and it is already done here. Your only input is the server address, plus an API key if your server needs one.
-
-Works with any server that exposes an OpenAI-compatible model list at `GET /v1/models`, for example LM Studio, llama.cpp server, Ollama (OpenAI-compatible endpoint), vLLM, or LocalAI.
-
-License: MIT (see [LICENSE](LICENSE)).
+Add an OpenAI-compatible server to OpenCode.
+Desigend for local but remote should also work. 
+In theory Any endpoint that exposes `/v1/models` should work.
+Open the command pallete in opencode usually `ctrl + p` 
+You type the server address and ab apiKey (if needed, skip otherwise, just press enter).
+The plugin discovers the models and writes the entries into your global `opencode.jsonc`. Thats it, No more manual entries required.
 
 ## Requirements
 
-- Current OpenCode 2.x, Desktop app and/or terminal TUI
-- A running OpenAI-compatible endpoint
+- `opencode-desktop` 2.6.4 or newer. 
+- Any older versions will only work with the oepncode-tui `opencode`
+- An OpenAI-compatible endpoint to connect to. Designed for Local. 
+> However, may work with a remote OpenAI compatible endpoint that opencode has not pre configured, you can try. I ahve not tried that specfici use case but in theory it should work.
 
 ## Install
-
-One command. It registers the plugin in your global config for you:
 
 ```bash
 opencode plugin add opencode-autoconfig-local-provider
 ```
 
+This registers the plugin in your global config.
+
+- Desktop and the TUI both run the same command from the command palette `ctrp + p`:
+- **Local Provider: Add from server address**
+
+
 ## Using it
 
-Both interfaces run the same command: **Local Provider: Add from server address**.
+### OpenCode Desktop (GUI) 
+- `opencode-desktop`
 
-### OpenCode Desktop (GUI)
+- On the first launch after installing, `opencode-desktop` asks you to confirm the plugin. It states that the plugin wants to use `server-rpc`. That capability allows the plugin communication with the server. Approve it for the plugin to function.
+- Open the command palette `ctrl + p` and search for **Local Provider: Add from server address**. it will be listed there.
+- Enter the server address. Then enter an API key, or leave it empty if there is not one confiugred on the server.
 
-1. On the first Desktop launch after installing, Desktop asks you to confirm the plugin's GUI part. It lists one capability, `server-rpc`, which lets the GUI call the plugin's own server part. Approve it.
-2. Open the command palette and run **Local Provider: Add from server address**, or type `/local-provider 127.0.0.1:1234` in a session.
-3. The prompts ask for the address (skipped when given as the slash argument), then an optional API key. Key entry is masked in Desktop.
-4. Manage or reload the GUI part any time in Settings > Extensions > Plugins.
+### Terminal TUI 
+- `opencode`
 
-### Terminal TUI
+1. Open the command pallete `ctrl + p` and run **Local Provider: Add from server address**.
+2. Enter the server address. Then enter an API key or leave it empty if there is not one configured on the server.
 
-1. Press `Ctrl+P` and run **Local Provider: Add from server address**, or type `/local-provider 127.0.0.1:1234`.
-2. Same prompts as above: address if not given, then an optional API key.
+### Acceptable Server Addresses'
+ 
+- `127.0.0.1:1234`
+- `http://127.0.0.1:1234`, 
+- `http://127.0.0.1:1234/v1`
+- `localhost:1234`
+- `http://localhost:1234`
+- `http://localhost:1234/v1`
+> A trailing `/v1/models` or `/v1/chat/completions` is normalized to the `/v1` base.
+>> you can also try with a remote server that has /v1/models this is unverified though and has not been tested.
 
-### From an agent
+## Under the Hood
 
-Both interfaces also expose a `local_provider.add` tool, so you can just tell your agent "add my LM Studio at 127.0.0.1:1234" and it will call the tool with the address (and an `apiKey` only if one is needed).
-
-Address forms accepted: bare `127.0.0.1:1234`, `http://127.0.0.1:1234`, `http://127.0.0.1:1234/v1`. Trailing `/v1/models` or `/v1/chat/completions` suffixes are normalized to the `/v1` base.
-
-## What the plugin handles for you
-
-- Discovery and parsing: fetches `GET /v1/models` and accepts the common response shapes (`{ data: [{ id }] }`, a bare array, or `{ models: [...] }`), including `context_length` and architecture modalities when the server reports them.
-- Provider entry construction: derives the provider ID from the host (`local-1234` for loopback with a port, `local` without one, otherwise the first DNS label), and writes name, base URL, models, context limits, capabilities, and low/medium/high reasoning variants.
-- Safe config writing: your config is parsed as JSONC first, comments and unrelated settings are preserved, a backup copy is written next to the config as `opencode.jsonc.local-provider.bak`, and the update is swapped in atomically. If the config cannot be parsed, the plugin refuses to touch it and tells you why.
-- Refresh: running it again against the same server updates the model list in place and preserves your custom model names, extra limits, custom variants, and tools capability.
+- Plugin reaches out to any OpenAI compatible server that has `/v1/models`. It accepts three response shapes: 
+> `{ data: [{ id }] }`, a bare array, and `{ models: [...] }`.
+- Plugin reads and sets: `context_length` and input/output modes when the server reports them.
+- Plugin sets providerID from the host. localhost:1234 gives you `local-1234` in your providers list.
+- Plugin also write low, medium, and high reasoning variants.
+- Verifies your config before wrtiing, Comments and unrelated settings are preserved. If the config cannot be parsed, it refuses to write to it.
+- Before writing, a backup is saved as `opencode.jsonc.local-provider.bak`.
+- Running it again for the same server is idempotent and updates the model list in place without damaging any manual changes or tweaks you may have had to make manually.
+- The point of this conifg however is so you do not have to go in there and make any hand changes. If you experience issues where you are forced to make a manual change please provide me an issue report and I will promptly address it.
 
 ## API keys
 
-Leave the key empty for keyless local servers, which is the common case, and nothing secret is stored. If you enter a key, it is written as plain text into your config and into the backup copy. Know that before typing one.
+Leave the key empty `press enter` for local servers if you did not explicitly configure one for your server, you would know if you did. If you enter a key, it is written as plain text into your `opencode.jsonc` config. you can mitigate this if you want to, by setting the apiKey in `opencode.jsonc` to → `"apiKey": /path/to/file/containing/only/apiKey`. alternatively you can set an exported env variable like this → `"apiKey": {env:YOUR_VARIABLE_NAME}` so OpenCode substitutes it at load time.
 
 ## Notes
 
 - Discovery requests time out after 5 seconds by default.
-- Developed and tested on Linux. Other platforms use the same OpenCode global config location and are untested.
+- Developed and tested on Linux. Other platforms are untested.
+- Should work on other platforms though. If it doesn't make an issue report or contribute a PR :)
 
 ## Development
 

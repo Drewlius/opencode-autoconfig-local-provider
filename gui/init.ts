@@ -5,7 +5,7 @@ type AddResult = {
   name: string
   baseURL: string
   configPath: string
-  models: { id: string; alias: string; name: string }[]
+  models: { id: string; name: string }[]
 }
 
 export default plugin.defineWindow((ctx) => {
@@ -17,14 +17,11 @@ export default plugin.defineWindow((ctx) => {
     id: "add",
     title: "Local Provider: Add from server address",
     group: "Local Provider",
-    slash: { name: "local-provider", arguments: true },
-    run: async (input?: string) => {
-      const address =
-        input?.trim() ||
-        (await Dialog.PromptAsync({
-          title: "Local server address",
-          placeholder: "127.0.0.1:1234 or http://127.0.0.1:1234/v1",
-        }))
+    run: async () => {
+      const address = await Dialog.PromptAsync({
+        title: "Local server address",
+        placeholder: "127.0.0.1:1234 or http://127.0.0.1:1234/v1",
+      })
       if (!address?.trim()) return
 
       const apiKey = await Dialog.PromptAsync({

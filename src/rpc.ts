@@ -28,10 +28,9 @@ export const LocalProvider = Rpc.define({
               type: "object",
               properties: {
                 id: { type: "string" },
-                alias: { type: "string" },
                 name: { type: "string" },
               },
-              required: ["id", "alias", "name"],
+              required: ["id", "name"],
               additionalProperties: false,
             },
           },

@@ -1,8 +1,8 @@
 #:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
 id = "opencode-local-provider"
 name = "Local Provider"
-version = "0.2.0"
-contract = "1.22"
+version = "0.2.1"
+contract = "1.15"
 entry = "init.ts"
 description = "Add a local OpenAI-compatible server to OpenCode from its address"
 capabilities = ["server-rpc"]

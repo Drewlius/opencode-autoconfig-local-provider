@@ -2,7 +2,6 @@ import { modify, applyEdits, parse as parseJsonc, type ParseError } from "jsonc-
 
 export type DiscoveredModel = {
   id: string
-  alias: string
   name: string
   contextLength?: number
   input?: string[]
@@ -115,21 +114,6 @@ export function resolveProviderID(
   return id
 }
 
-export function safeAlias(id: string, used: Set<string>): string {
-  const base =
-    id
-      .replace(/[^A-Za-z0-9._-]+/g, "-")
-      .replace(/^-+|-+$/g, "") || "model"
-  let alias = base
-  let n = 2
-  while (used.has(alias)) {
-    alias = `${base}-${n}`
-    n += 1
-  }
-  used.add(alias)
-  return alias
-}
-
 function displayName(id: string): string {
   const segment = id.split("/").pop() ?? id
   return segment.split(":")[0] || segment
@@ -149,7 +133,6 @@ export function parseModels(payload: unknown): DiscoveredModel[] {
       : Array.isArray((payload as { models?: unknown })?.models)
         ? ((payload as { models: unknown[] }).models)
         : []
-  const used = new Set<string>()
   const models: DiscoveredModel[] = []
   for (const row of rows) {
     if (!row || typeof row !== "object") continue
@@ -166,7 +149,6 @@ export function parseModels(payload: unknown): DiscoveredModel[] {
         : undefined
     models.push({
       id: trimmed,
-      alias: safeAlias(trimmed, used),
       name: typeof name === "string" && name.trim() ? name.trim() : displayName(trimmed),
       ...(typeof contextLength === "number" && contextLength > 0 ? { contextLength } : {}),
       ...(modalities && stringList(modalities.input_modalities)
@@ -190,32 +172,40 @@ export async function fetchModels(
 ): Promise<DiscoveredModel[]> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
-  let response: Response
   try {
-    response = await doFetch(modelsURL, {
-      headers: {
-        Accept: "application/json",
-        ...(apiKey?.trim() ? { Authorization: `Bearer ${apiKey.trim()}` } : {}),
-      },
-      signal: controller.signal,
-    })
-  } catch (error) {
-    throw new Error(
-      `Could not reach ${modelsURL} (${error instanceof Error ? error.message : String(error)}). Is the server running?`,
-    )
+    let response: Response
+    try {
+      response = await doFetch(modelsURL, {
+        headers: {
+          Accept: "application/json",
+          ...(apiKey?.trim() ? { Authorization: `Bearer ${apiKey.trim()}` } : {}),
+        },
+        signal: controller.signal,
+      })
+    } catch (error) {
+      throw new Error(
+        `Could not reach ${modelsURL} (${error instanceof Error ? error.message : String(error)}). Is the server running?`,
+      )
+    }
+    let text: string
+    try {
+      text = await response.text()
+    } catch (error) {
+      if (controller.signal.aborted) throw new Error(`GET ${modelsURL} timed out after ${timeoutMs} ms`)
+      throw error
+    }
+    if (!response.ok)
+      throw new Error(`GET ${modelsURL} failed with HTTP ${response.status}: ${text.slice(0, 200)}`)
+    let json: unknown
+    try {
+      json = JSON.parse(text)
+    } catch {
+      throw new Error(`GET ${modelsURL} did not return JSON: ${text.slice(0, 200)}`)
+    }
+    return parseModels(json)
   } finally {
     clearTimeout(timer)
   }
-  const text = await response.text()
-  if (!response.ok)
-    throw new Error(`GET ${modelsURL} failed with HTTP ${response.status}: ${text.slice(0, 200)}`)
-  let json: unknown
-  try {
-    json = JSON.parse(text)
-  } catch {
-    throw new Error(`GET ${modelsURL} did not return JSON: ${text.slice(0, 200)}`)
-  }
-  return parseModels(json)
 }
 
 export function buildProviderEntry(input: {
@@ -288,6 +278,9 @@ export function upsertProvider(text: string, providerID: string, entry: ReturnTy
     )
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
     throw new Error("Config file root is not a JSON object; refusing to overwrite it.")
+  const providers = (parsed as { providers?: unknown }).providers
+  if (providers !== undefined && (!providers || typeof providers !== "object" || Array.isArray(providers)))
+    throw new Error("Config file providers is not a JSON object; refusing to overwrite it.")
   const edits = modify(source, ["providers", providerID], entry, {
     formattingOptions: { tabSize: 2, insertSpaces: true },
   })

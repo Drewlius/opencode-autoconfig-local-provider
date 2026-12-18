@@ -6,7 +6,7 @@ type AddResult = {
   name: string
   baseURL: string
   configPath: string
-  models: { id: string; alias: string; name: string }[]
+  models: { id: string; name: string }[]
 }
 
 function errorMessage(error: unknown): string {
@@ -32,14 +32,11 @@ export default Plugin.define({
           title: "Local Provider: Add from server address",
           group: "Local Provider",
           palette: true,
-          slash: { name: "local-provider", arguments: true },
-          run: async (input?: string) => {
-            const address =
-              input?.trim() ||
-              (await context.ui.dialog.prompt({
-                title: "Local server address",
-                placeholder: "127.0.0.1:1234 or http://127.0.0.1:1234/v1",
-              }))
+          run: async () => {
+            const address = await context.ui.dialog.prompt({
+              title: "Local server address",
+              placeholder: "127.0.0.1:1234 or http://127.0.0.1:1234/v1",
+            })
             if (!address?.trim()) return
 
             const apiKey = await context.ui.dialog.prompt({
