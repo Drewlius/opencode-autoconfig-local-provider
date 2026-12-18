@@ -44,6 +44,13 @@ describe("provider id derivation", () => {
   test("remote host drops api label", () => {
     expect(deriveProviderID("https://api.example.com/v1")).toBe("example")
   })
+  test("localhost and 127.0.0.1 are the same server", () => {
+    const existing = { "local-9931": { settings: { baseURL: "http://127.0.0.1:9931/v1" } } }
+    expect(resolveProviderID("http://localhost:9931/v1", undefined, existing)).toBe("local-9931")
+    const existingLocalhost = { "local-9931": { settings: { baseURL: "http://localhost:9931/v1" } } }
+    expect(resolveProviderID("http://127.0.0.1:9931/v1", undefined, existingLocalhost)).toBe("local-9931")
+    expect(resolveProviderID("http://127.0.0.1:1234/v1", undefined, existing)).toBe("local-1234")
+  })
   test("same baseURL reuses id, different baseURL suffixes", () => {
     const existing = { "local-1234": { settings: { baseURL: "http://127.0.0.1:1234/v1" } } }
     expect(resolveProviderID("http://127.0.0.1:1234/v1", undefined, existing)).toBe("local-1234")
@@ -72,6 +79,12 @@ describe("parseModels", () => {
     expect(models[0].contextLength).toBe(262144)
     expect(models[0].input).toEqual(["text", "image"])
     expect(models[0].output).toEqual(["text"])
+  })
+  test("loaded llama.cpp model reports actual n_ctx over trained max", () => {
+    const models = parseModels({
+      data: [{ id: "m", context_length: 262144, meta: { n_ctx: 4096, n_ctx_train: 262144 } }],
+    })
+    expect(models[0].contextLength).toBe(4096)
   })
   test("bare array and models key", () => {
     expect(parseModels([{ id: "x" }])[0].id).toBe("x")
@@ -172,6 +185,17 @@ describe("upsertProvider", () => {
     expect(model.limit).toEqual({ context: 262144, output: 4096 })
     expect(model.capabilities).toEqual({ tools: true, input: ["text"], output: ["text"] })
     expect(model.variants).toEqual([{ id: "high", settings: { reasoningEffort: "high" } }])
+  })
+
+  test("refresh removes duplicated keys from earlier writes", () => {
+    const modelsBlock = `"models": { "Org/Model:Q8": ${JSON.stringify(entry.models["Org/Model:Q8"])} }`
+    const text = `{\n  "providers": {\n    "local-1234": {\n      "name": "old",\n      ${modelsBlock},\n      ${modelsBlock}\n    }\n  }\n}\n`
+    const out = upsertProvider(text, "local-1234", entry)
+    expect(out.match(/"models": \{/g)).toHaveLength(1)
+    expect(out.match(/"Org\/Model:Q8": \{/g)).toHaveLength(1)
+    const again = upsertProvider(out, "local-1234", entry)
+    expect(again.match(/"models": \{/g)).toHaveLength(1)
+    expect(again).toBe(out)
   })
 
   test("refuses when providers is not an object", () => {

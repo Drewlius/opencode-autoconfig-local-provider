@@ -2,12 +2,12 @@
 
 # opencode-autoconfig-local-provider
 
-Add an OpenAI-compatible server to OpenCode.
-Desigend for local but remote should also work. 
-In theory Any endpoint that exposes `/v1/models` should work.
-Open the command pallete in opencode usually `ctrl + p` 
-You type the server address and ab apiKey (if needed, skip otherwise, just press enter).
-The plugin discovers the models and writes the entries into your global `opencode.jsonc`. Thats it, No more manual entries required.
+- Add a Local OpenAI-compatible server to OpenCode.
+- Desigend for local but remote should also work. 
+- In theory Any endpoint that exposes `/v1/models` should work.
+- Open the command pallete in opencode usually `ctrl + p` 
+- You type the server address and ab apiKey (if needed, skip otherwise, just press enter).
+- The plugin discovers the models and writes the entries into your global `opencode.jsonc`. Thats it, No more manual entries required.
 
 ## Requirements
 
@@ -61,20 +61,16 @@ This registers the plugin in your global config.
 - Plugin reads and sets: `context_length` and input/output modes when the server reports them.
 - Plugin sets providerID from the host. localhost:1234 gives you `local-1234` in your providers list.
 - Plugin also write low, medium, and high reasoning variants.
-- Verifies your config before wrtiing, Comments and unrelated settings are preserved. If the config cannot be parsed, it refuses to write to it.
-- Before writing, a backup is saved as `opencode.jsonc.local-provider.bak`.
-- Running it again for the same server is idempotent and updates the model list in place without damaging any manual changes or tweaks you may have had to make manually.
 - The point of this conifg however is so you do not have to go in there and make any hand changes. If you experience issues where you are forced to make a manual change please provide me an issue report and I will promptly address it.
 
-## API keys
+## API Keys
 
-Leave the key empty `press enter` for local servers if you did not explicitly configure one for your server, you would know if you did. If you enter a key, it is written as plain text into your `opencode.jsonc` config. you can mitigate this if you want to, by setting the apiKey in `opencode.jsonc` to → `"apiKey": /path/to/file/containing/only/apiKey`. alternatively you can set an exported env variable like this → `"apiKey": {env:YOUR_VARIABLE_NAME}` so OpenCode substitutes it at load time.
+- Leave the key empty `press enter` for local servers if you did not explicitly configure one for your server, you would know if you did. If you enter a key, it is written as plain text into your `opencode.jsonc` config.
 
 ## Notes
 
 - Discovery requests time out after 5 seconds by default.
 - Developed and tested on Linux. Other platforms are untested.
-- Should work on other platforms though. If it doesn't make an issue report or contribute a PR :)
 
 ## Development
 

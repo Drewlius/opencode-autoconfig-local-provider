@@ -107,11 +107,32 @@ export function resolveProviderID(
   const candidate = deriveProviderID(baseURL)
   let id = candidate
   let n = 2
-  while (existing[id] && existing[id]?.settings?.baseURL !== baseURL) {
+  while (existing[id]) {
+    const existingURL = existing[id]?.settings?.baseURL
+    if (existingURL && sameServer(existingURL, baseURL)) break
+    if (!existingURL) break
     id = `${candidate}-${n}`
     n += 1
   }
   return id
+}
+
+function sameServer(a: string, b: string): boolean {
+  if (a === b) return true
+  try {
+    const ua = new URL(a)
+    const ub = new URL(b)
+    const loopback = (host: string) =>
+      host === "localhost" || host === "127.0.0.1" || host === "::1" ? "loopback" : host
+    return (
+      ua.protocol === ub.protocol &&
+      loopback(ua.hostname) === loopback(ub.hostname) &&
+      ua.port === ub.port &&
+      ua.pathname === ub.pathname
+    )
+  } catch {
+    return false
+  }
 }
 
 function displayName(id: string): string {
@@ -141,7 +162,12 @@ export function parseModels(payload: unknown): DiscoveredModel[] {
     const trimmed = id.trim()
     if (models.some((m) => m.id === trimmed)) continue
     const name = (row as { name?: unknown }).name
-    const contextLength = (row as { context_length?: unknown }).context_length
+    const rawContext = (row as { context_length?: unknown }).context_length
+    const meta = (row as { meta?: unknown }).meta
+    const actualContext =
+      meta && typeof meta === "object" ? (meta as { n_ctx?: unknown }).n_ctx : undefined
+    const contextLength =
+      typeof actualContext === "number" && actualContext > 0 ? actualContext : rawContext
     const architecture = (row as { architecture?: unknown }).architecture
     const modalities =
       architecture && typeof architecture === "object"
@@ -281,10 +307,25 @@ export function upsertProvider(text: string, providerID: string, entry: ReturnTy
   const providers = (parsed as { providers?: unknown }).providers
   if (providers !== undefined && (!providers || typeof providers !== "object" || Array.isArray(providers)))
     throw new Error("Config file providers is not a JSON object; refusing to overwrite it.")
-  const edits = modify(source, ["providers", providerID], entry, {
+  // Remove any existing entry first, repeating while the parsed config still
+  // has the key, so duplicated keys from earlier writes cannot survive.
+  let out = source
+  for (let i = 0; i < 10; i++) {
+    const current = parseJsonc(out, [], { allowTrailingComma: true }) as
+      | { providers?: Record<string, unknown> }
+      | undefined
+    if (!current?.providers || !(providerID in current.providers)) break
+    out = applyEdits(
+      out,
+      modify(out, ["providers", providerID], undefined, {
+        formattingOptions: { tabSize: 2, insertSpaces: true },
+      }),
+    )
+  }
+  const edits = modify(out, ["providers", providerID], entry, {
     formattingOptions: { tabSize: 2, insertSpaces: true },
   })
-  return applyEdits(source, edits)
+  return applyEdits(out, edits)
 }
 
 export type ExistingProvider = {

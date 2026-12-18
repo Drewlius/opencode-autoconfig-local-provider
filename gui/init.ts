@@ -32,15 +32,16 @@ export default plugin.defineWindow((ctx) => {
       if (apiKey === null) return
 
       Toast.Info("Local Provider", `Contacting ${address.trim()} ...`)
-      const res = await Server.RpcAsync<AddResult>("local-provider", "add", {
+      const res = await Server.RpcAsync<{ output?: AddResult } & AddResult>("local-provider", "add", {
         address: address.trim(),
         ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}),
       })
       if (!res.ok) {
-        Toast.Error("Local Provider failed", res.error ?? res.text)
+        const body = res.json as { message?: string } | undefined
+        Toast.Error("Local Provider failed", body?.message ?? res.error ?? res.text)
         return
       }
-      const data = res.json
+      const data = res.json?.output ?? res.json
       if (!data?.providerID) {
         Toast.Error("Local Provider failed", "Server returned no result")
         return
