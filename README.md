@@ -17,7 +17,13 @@ Bun is only needed if you want to hack on this repo itself (see Development).
 
 ## Install
 
-### From npm
+### auto-magically from the cli
+
+```bash
+opencode plugin add opencode-autoconfig-local-provider
+```
+
+### manually from npm
 
 Add the package to `plugins` in `~/.config/opencode/opencode.jsonc`:
 
@@ -30,7 +36,7 @@ Add the package to `plugins` in `~/.config/opencode/opencode.jsonc`:
 }
 ```
 
-Pin a version if you want reproducible installs:
+Pin the version if you want.
 
 ```jsonc
 {
@@ -41,7 +47,7 @@ Pin a version if you want reproducible installs:
 }
 ```
 
-### From GitHub (local checkout)
+### From GitHub
 
 Clone this repo anywhere you like:
 
@@ -69,7 +75,7 @@ Then point `plugins` at the clone. Replace the path with wherever you cloned it:
 
 The plugin fetches `GET /v1/models`, derives a provider ID from the host (`local-1234` for loopback with a port, `local` for loopback without one, otherwise the first DNS label with `www` and `api` dropped), and writes one provider entry. Running it again against the same server refreshes the model list in place.
 
-Agents can also call it directly through the `local_provider.add` tool with `address`, and optional `apiKey` and `providerID`.
+Agents can also call it directly through the `local_provider.add` tool with `address`, and if necessary `apiKey` skip if not configured.
 
 Example of what gets written:
 
@@ -83,14 +89,42 @@ Example of what gets written:
         "baseURL": "http://127.0.0.1:1234/v1"
       },
       "models": {
-        "some/model-id": {
-          "name": "some/model-id",
-          "type": "chat",
+        "some-model-ID": {
+          "name": "some-model-ID",
+          "limit": {
+            "context": 1048576
+          },
+          "capabilities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ],
+            "tools": true
+          },
           "variants": [
-            { "id": "low", "settings": { "reasoningEffort": "low" } },
-            { "id": "medium", "settings": { "reasoningEffort": "medium" } },
-            { "id": "high", "settings": { "reasoningEffort": "high" } }
-          ]
+            {
+              "id": "low",
+              "settings": {
+                "reasoningEffort": "low"
+              }
+            },
+            {
+              "id": "medium",
+              "settings": {
+                "reasoningEffort": "medium"
+              }
+            },
+            {
+              "id": "high",
+              "settings": {
+                "reasoningEffort": "high"
+              }
+            }
+          ],
+          "type": "chat"
         }
       }
     }
@@ -106,7 +140,7 @@ Details worth knowing:
 
 ## Options
 
-Plugin options go in the object form of the `plugins` entry:
+Plugin options go in the object form of the `plugins` entry (not required for functionality):
 
 ```jsonc
 {
@@ -116,6 +150,7 @@ Plugin options go in the object form of the `plugins` entry:
       "package": "opencode-autoconfig-local-provider",
       "options": {
         "timeoutMs": 10000
+        "configPath": ~/.config/opencode/opencode.jsonc
       }
     }
   ]
@@ -125,7 +160,7 @@ Plugin options go in the object form of the `plugins` entry:
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `timeoutMs` | `5000` | Timeout for the `GET /v1/models` request, in milliseconds |
-| `configPath` | `~/.config/opencode/opencode.jsonc` (or `opencode.json` if that file already exists there) | Config file the provider entry is written to. `$XDG_CONFIG_HOME/opencode` is honored when set |
+| `configPath` | `~/.config/opencode/opencode.jsonc` (or `~/opencode.json` if that file already exists there) | Config file the provider entry is written to. `$XDG_CONFIG_HOME/opencode` is honored when set |
 
 ## Security note: API keys
 
@@ -133,13 +168,13 @@ If you type an API key, it is written as plain text into `opencode.jsonc` under 
 
 Practical guidance:
 
-- For keyless local servers (the common case), leave the key empty and nothing secret is stored.
-- If your server requires a key, either accept the plain text storage in your own config file, or hand-edit the written `apiKey` afterwards to `{env:YOUR_VARIABLE_NAME}` so OpenCode substitutes it at load time.
-- Do not type `{env:...}` into the API key prompt itself. The value is used as-is for the discovery request, so a placeholder only works when the server needs no key.
+- For keyless local servers (the common case), leave the key empty and nothing is stored.
+- If your server requires a key, either accept the plain text storage in your own config file, or hand-write the `apiKey` to a file and point your `opencode.jsonc` `"apiKey": /path/to/file/containing/only/apiKey`. alternatively you can set and env variable and point `"apiKey": {env:YOUR_VARIABLE_NAME}` so OpenCode substitutes it at load time.
+- Do not type `{env:...}` into the API key prompt itself. The value is used as-is for the discovery request.
 
 ## Platform note
 
-The plugin writes the global user config at `~/.config/opencode/opencode.json(c)`, which is the global config location OpenCode uses on every platform. Managed system config (`/etc/opencode` on Linux, `%ProgramData%\opencode` on Windows, `/Library/Application Support/opencode` on macOS) outranks the global file in OpenCode, so on managed machines a system level provider entry can shadow the one written here.
+The plugin writes the global user config at `~/.config/opencode/opencode.json(c)`, which is the global config location OpenCode uses on every platform. We do not write to the Managed system config (`/etc/opencode` on Linux, `%ProgramData%\opencode` on Windows, `/Library/Application Support/opencode` on macOS).
 
 Developed and tested on Linux. Other platforms follow the OpenCode global config path above and are untested.
 
