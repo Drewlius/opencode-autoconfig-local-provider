@@ -14,7 +14,7 @@
 - `opencode-desktop` 2.6.4 or newer. 
 - Any older versions will only work with the oepncode-tui `opencode`
 - An OpenAI-compatible endpoint to connect to. Designed for Local. 
-> However, may work with a remote OpenAI compatible endpoint that opencode has not pre configured, you can try. I ahve not tried that specfici use case but in theory it should work.
+> However, may work with a remote OpenAI compatible endpoint that opencode has not pre configured, you can try. I have not tried that specific use case but in theory it should work.
 
 ## Install
 
